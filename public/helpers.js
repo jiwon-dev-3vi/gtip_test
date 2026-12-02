@@ -11,11 +11,8 @@ export function record(message) {
 }
 
 export async function requestServerError(kind) {
-  const response = await fetch('/api/errors/' + kind, { method: 'POST' });
-  const data = await response.json();
-  if (response.status !== 500 || data.kind !== kind || !data.error) {
-    throw new Error(data.message || '예상한 오류 응답을 받지 못했습니다. HTTP ' + response.status);
-  }
-  const event = data.eventId ? ' · 이벤트 ID ' + data.eventId : ' · 이벤트 ID 없음';
-  return 'HTTP 500 · ' + data.error + ': ' + data.message + event;
+  const url = '/api/errors/' + kind + (kind === 'server' ? '?metric=humidity' : '');
+  const response = await fetch(url, { method: 'POST' });
+  if (response.status === 503) return 'HTTP 503 · 데이터베이스 연결 설정을 확인하세요.';
+  return 'HTTP ' + response.status + ' · ' + (kind === 'server' ? '측정 항목 상세' : '측정 데이터 조회');
 }
