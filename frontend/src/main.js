@@ -4,7 +4,7 @@ import { scenarios, trigger } from './scenarios.js';
 import './style.css';
 
 Sentry.init({ dsn: import.meta.env.VITE_SENTRY_DSN, sendDefaultPii: false, tracesSampleRate: 0 });
-Sentry.setTag('fixture', 'fullstack-vue-flask');
+Sentry.setTag('fixture', 'fullstack-vue-flask-mariadb');
 Sentry.setTag('layer', 'browser');
 
 const app = createApp({
