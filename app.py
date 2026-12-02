@@ -1,16 +1,16 @@
 import os
-import sqlite3
 import traceback
-from contextlib import closing
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
+import pymysql
 import sentry_sdk
 from flask import Flask, jsonify, send_from_directory
 
 
 if os.getenv("SENTRY_DSN") and not sentry_sdk.is_initialized():
     sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0)
-sentry_sdk.set_tag("fixture", "db-python")
+sentry_sdk.set_tag("fixture", "db-python-mariadb")
 sentry_sdk.set_tag("layer", "server")
 
 app = Flask(__name__, static_folder=None)
@@ -21,12 +21,26 @@ static_root = Path(__file__).resolve().parent / "public"
 def trigger_error(kind: str):
     if kind not in {"database", "server"}:
         return jsonify(error="Unknown error case"), 404
+    if kind == "database" and not os.getenv("MARIADB_URL"):
+        return jsonify(kind=kind, error="DatabaseConfigurationError", message="Set MARIADB_URL before triggering the MariaDB error."), 503
     try:
         if kind == "server":
-            raise RuntimeError("db-python: server exception")
-        with closing(sqlite3.connect(":memory:")) as db:
-            db.execute("SELECT id FROM gtip_missing_measurements").fetchall()
-    except (sqlite3.DatabaseError, RuntimeError) as error:
+            raise RuntimeError("db-python-mariadb: server exception")
+        database_url = urlsplit(os.environ["MARIADB_URL"])
+        db = pymysql.connect(
+            host=database_url.hostname,
+            port=database_url.port or 3306,
+            user=unquote(database_url.username or ""),
+            password=unquote(database_url.password or ""),
+            database=unquote(database_url.path.lstrip("/")),
+            connect_timeout=5,
+        )
+        try:
+            with db.cursor() as cursor:
+                cursor.execute("SELECT id FROM gtip_missing_measurements")
+        finally:
+            db.close()
+    except Exception as error:
         with sentry_sdk.new_scope() as scope:
             scope.set_tag("error_case", kind)
             event_id = sentry_sdk.capture_exception(error) if sentry_sdk.is_initialized() else None

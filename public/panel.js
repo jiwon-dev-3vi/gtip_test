@@ -2,7 +2,7 @@ import { record, requestServerError } from './helpers.js';
 
 const cases = [
   { id: 'server', label: '서버 예외', detail: 'API 요청 처리 중 예외를 발생시킵니다.' },
-  { id: 'database', label: '서버 SQLite 조회 오류', detail: '메모리 DB에 없는 테이블을 조회합니다.' }
+  { id: 'database', label: 'MariaDB 조회 오류', detail: 'MariaDB에 없는 테이블을 조회합니다.' }
 ];
 
 for (const scenario of cases) {
