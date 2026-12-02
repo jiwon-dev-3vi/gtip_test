@@ -3,7 +3,7 @@ import { scenarios, trigger } from './scenarios.js';
 import './style.css';
 
 Sentry.init({ dsn: import.meta.env.VITE_SENTRY_DSN, sendDefaultPii: false, tracesSampleRate: 0 });
-Sentry.setTag('fixture', 'db-vite');
+Sentry.setTag('fixture', 'db-vite-mysql');
 Sentry.setTag('layer', 'browser');
 
 for (const { id, label, detail } of scenarios) {
