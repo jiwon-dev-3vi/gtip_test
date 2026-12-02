@@ -5,7 +5,7 @@ import { scenarios, trigger } from './scenarios.js';
 import './style.css';
 
 Sentry.init({ dsn: import.meta.env.VITE_SENTRY_DSN, sendDefaultPii: false, tracesSampleRate: 0 });
-Sentry.setTag('fixture', 'fullstack-react-express');
+Sentry.setTag('fixture', 'fullstack-react-express-postgres');
 Sentry.setTag('layer', 'browser');
 
 function ErrorActions() {
