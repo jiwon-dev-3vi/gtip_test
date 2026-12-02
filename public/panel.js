@@ -1,8 +1,8 @@
 import { record, requestServerError } from './helpers.js';
 
 const cases = [
-  { id: 'server', label: '서버 예외', detail: 'API 요청 처리 중 예외를 발생시킵니다.' },
-  { id: 'database', label: 'Redis WRONGTYPE 오류', detail: '문자열 키에 리스트 명령을 실행합니다.' }
+  { id: 'server', label: '습도 항목 상세 보기', detail: '서버에서 선택한 측정 항목을 찾아 이름을 표시합니다.' },
+  { id: 'database', label: '최근 측정값 불러오기', detail: 'Redis에 저장된 최근 측정값 목록을 읽습니다.' }
 ];
 
 for (const scenario of cases) {
