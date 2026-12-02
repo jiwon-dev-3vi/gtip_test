@@ -14,7 +14,7 @@ export async function requestServerError(kind) {
   const response = await fetch('/api/errors/' + kind, { method: 'POST' });
   const data = await response.json();
   if (response.status !== 500 || data.kind !== kind || !data.error) {
-    throw new Error('예상한 오류 응답을 받지 못했습니다. HTTP ' + response.status);
+    throw new Error(data.message || '예상한 오류 응답을 받지 못했습니다. HTTP ' + response.status);
   }
   const event = data.eventId ? ' · 이벤트 ID ' + data.eventId : ' · 이벤트 ID 없음';
   return 'HTTP 500 · ' + data.error + ': ' + data.message + event;
