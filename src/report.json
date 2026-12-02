@@ -1,0 +1,5 @@
+{
+  "measurements": [
+    { "id": "temperature", "label": "온도" }
+  ]
+}

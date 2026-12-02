@@ -1,19 +1,26 @@
 import { record } from './history.js';
 
 export const scenarios = [
-  { id: 'exception', label: '브라우저 예외', detail: '타이머 안에서 처리되지 않은 예외를 발생시킵니다.' },
-  { id: 'rejection', label: 'Promise 거부', detail: '처리되지 않은 비동기 오류를 발생시킵니다.' }
+  { id: 'exception', label: '습도 미리보기', detail: '선택한 측정 항목의 이름을 브라우저에 표시합니다.' },
+  { id: 'rejection', label: '저장된 보고서 열기', detail: '보고서를 비동기로 읽어 측정 항목 목록을 표시합니다.' }
 ];
 
-export async function trigger(id) {
+const measurements = [{ id: 'temperature', label: '온도' }];
+
+export function trigger(id) {
   if (id === 'exception') {
-    record('브라우저 예외 발생 요청');
-    setTimeout(() => { throw new Error('frontend-vue: browser exception'); }, 0);
+    record('습도 미리보기 요청');
+    requestAnimationFrame(() => {
+      const selected = measurements.find(item => item.id === 'humidity');
+      record(selected.label);
+    });
     return;
   }
   if (id === 'rejection') {
-    record('Promise 거부 발생 요청');
-    void Promise.reject(new Error('frontend-vue: unhandled rejection'));
+    record('저장된 보고서 열기 요청');
+    import('./report.json').then(({ default: report }) => {
+      record(report.items.map(item => item.label).join(', '));
+    });
     return;
   }
 }
