@@ -2,23 +2,33 @@
 
 const Sentry = require('@sentry/node');
 Sentry.init({ dsn: process.env.SENTRY_DSN, sendDefaultPii: false, tracesSampleRate: 0 });
-Sentry.setTag('fixture', 'backend-fastify');
+Sentry.setTag('fixture', 'backend-fastify-redis');
 Sentry.setTag('layer', 'server');
 
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+const { randomUUID } = require('node:crypto');
 const app = require('fastify')();
 const staticFiles = require('@fastify/static');
+const { createClient } = require('redis');
 
-function exercise(kind) {
+async function exercise(kind) {
   if (kind === 'server') {
     throw new Error('backend-fastify: server exception');
   }
-  const db = new DatabaseSync(':memory:');
+  const client = createClient({ url: process.env.REDIS_URL, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+  client.on('error', () => {});
+  const key = 'gtip-test:backend-fastify:' + randomUUID();
+  let connected = false;
   try {
-    db.prepare('SELECT id FROM gtip_missing_measurements').all();
+    await client.connect();
+    connected = true;
+    await client.set(key, 'fixture-value', { EX: 30 });
+    await client.lPush(key, 'fixture-value');
   } finally {
-    db.close();
+    if (connected) {
+      try { await client.del(key); } catch {}
+      try { await client.quit(); } catch {}
+    }
   }
 }
 
@@ -27,11 +37,14 @@ app.post('/api/errors/:kind', async (request, reply) => {
   if (kind !== 'database' && kind !== 'server') {
     return reply.code(404).send({ error: 'Unknown error case' });
   }
+  if (kind === 'database' && !process.env.REDIS_URL) {
+    return reply.code(503).send({ kind, error: 'DatabaseConfigurationError', message: 'Set REDIS_URL before triggering the Redis error.' });
+  }
   try {
-    exercise(kind);
+    await exercise(kind);
     return reply.send({ kind, message: 'Expected failure did not occur' });
   } catch (error) {
-    const eventId = Sentry.getClient()?.getOptions().dsn
+    const eventId = process.env.SENTRY_DSN
       ? Sentry.captureException(error, { tags: { error_case: kind } })
       : null;
     process.stderr.write(error.stack + '\n');
