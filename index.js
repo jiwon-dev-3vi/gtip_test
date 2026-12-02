@@ -1,54 +1,31 @@
 'use strict';
 
-const Sentry = require('@sentry/node');
-Sentry.init({ dsn: process.env.SENTRY_DSN, sendDefaultPii: false, tracesSampleRate: 0 });
-Sentry.setTag('fixture', 'backend-fastify-redis');
-Sentry.setTag('layer', 'server');
-
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const app = require('fastify')();
 const staticFiles = require('@fastify/static');
 const { createClient } = require('redis');
-
-async function exercise(kind) {
-  if (kind === 'server') {
-    throw new Error('backend-fastify: server exception');
-  }
-  const client = createClient({ url: process.env.REDIS_URL, socket: { connectTimeout: 5000, reconnectStrategy: false } });
-  client.on('error', () => {});
-  const key = 'gtip-test:backend-fastify:' + randomUUID();
-  let connected = false;
-  try {
-    await client.connect();
-    connected = true;
-    await client.set(key, 'fixture-value', { EX: 30 });
-    await client.lPush(key, 'fixture-value');
-  } finally {
-    if (connected) {
-      try { await client.del(key); } catch {}
-      try { await client.quit(); } catch {}
-    }
-  }
-}
+const measurements = [{ id: 'temperature', label: '온도' }];
 
 app.post('/api/errors/:kind', async (request, reply) => {
   const { kind } = request.params;
-  if (kind !== 'database' && kind !== 'server') {
-    return reply.code(404).send({ error: 'Unknown error case' });
+  if (kind === 'server') {
+    const measurement = measurements.find(item => item.id === request.query.metric);
+    return { label: measurement.label };
   }
-  if (kind === 'database' && !process.env.REDIS_URL) {
-    return reply.code(503).send({ kind, error: 'DatabaseConfigurationError', message: 'Set REDIS_URL before triggering the Redis error.' });
-  }
+  if (kind !== 'database') return reply.code(404).send({ error: 'Unknown action' });
+  if (!process.env.REDIS_URL) return reply.code(503).send({ error: 'Redis connection is not configured' });
+
+  const client = createClient({ url: process.env.REDIS_URL, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+  client.on('error', error => app.log.error(error));
+  const key = 'measurements:recent:' + randomUUID();
+  await client.connect();
   try {
-    await exercise(kind);
-    return reply.send({ kind, message: 'Expected failure did not occur' });
-  } catch (error) {
-    const eventId = process.env.SENTRY_DSN
-      ? Sentry.captureException(error, { tags: { error_case: kind } })
-      : null;
-    process.stderr.write(error.stack + '\n');
-    return reply.code(500).send({ kind, error: error.name, message: error.message, eventId });
+    await client.set(key, JSON.stringify(['temperature']), { EX: 30 });
+    return { measurements: await client.lRange(key, 0, 9) };
+  } finally {
+    try { await client.del(key); } catch {}
+    try { await client.quit(); } catch {}
   }
 });
 
