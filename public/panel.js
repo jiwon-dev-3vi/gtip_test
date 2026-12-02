@@ -1,8 +1,8 @@
 import { record, requestServerError } from './helpers.js';
 
 const cases = [
-  { id: 'server', label: '서버 예외', detail: 'API 요청 처리 중 예외를 발생시킵니다.' },
-  { id: 'database', label: 'MariaDB 조회 오류', detail: 'MariaDB에 없는 테이블을 조회합니다.' }
+  { id: 'server', label: '습도 항목 상세 보기', detail: '서버에서 선택한 측정 항목을 찾아 이름을 표시합니다.' },
+  { id: 'database', label: '측정 건수 조회', detail: 'MariaDB에서 측정 건수를 집계합니다.' }
 ];
 
 for (const scenario of cases) {
