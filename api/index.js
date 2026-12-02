@@ -1,36 +1,28 @@
-import * as Sentry from '@sentry/node';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import mysql from 'mysql2/promise';
 
-Sentry.init({ dsn: process.env.SENTRY_DSN, sendDefaultPii: false, tracesSampleRate: 0 });
-Sentry.setTag('fixture', 'db-vite-mysql');
-Sentry.setTag('layer', 'server');
-
 const app = express();
+const measurements = [{ id: 'temperature', label: '온도' }];
 
 app.post('/api/errors/:kind', async (request, response) => {
   const { kind } = request.params;
-  if (kind !== 'database' && kind !== 'server') {
-    return response.status(404).json({ error: 'Unknown error case' });
+  if (kind === 'server') {
+    const measurement = measurements.find(item => item.id === request.query.metric);
+    return response.json({ label: measurement.label });
   }
-  if (kind === 'database' && !process.env.MYSQL_URL) {
-    return response.status(503).json({ kind, error: 'DatabaseConfigurationError', message: 'Set MYSQL_URL before triggering the MySQL error.' });
-  }
-  let connection;
+  if (kind !== 'database') return response.status(404).json({ error: 'Unknown action' });
+
+  const connectionString = process.env.DATABASE_URL || process.env.MYSQL_URL;
+  if (!connectionString) return response.status(503).json({ error: 'Database connection is not configured' });
+  const connection = await mysql.createConnection(connectionString);
   try {
-    if (kind === 'server') throw new Error('db-vite-mysql: server exception');
-    connection = await mysql.createConnection(process.env.MYSQL_URL);
-    await connection.execute('SELECT id FROM gtip_missing_measurements');
-    return response.json({ kind, message: 'Expected failure did not occur' });
-  } catch (error) {
-    const eventId = process.env.SENTRY_DSN ? Sentry.captureException(error, { tags: { error_case: kind } }) : null;
-    process.stderr.write(error.stack + '\n');
-    return response.status(500).json({ kind, error: error.name, message: error.message, eventId });
+    const [rows] = await connection.execute('SELECT COUNT(*) AS total FROM measurments');
+    return response.json(rows[0]);
   } finally {
-    if (connection) {
-      try { await connection.end(); } catch {}
-    }
+    await connection.end();
   }
 });
 
+app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
 app.listen(Number(process.env.PORT || 8000), '0.0.0.0');
