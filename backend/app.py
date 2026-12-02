@@ -1,47 +1,32 @@
 import os
-import traceback
 from pathlib import Path
 
 import mariadb
-import sentry_sdk
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 
-
-if os.getenv("SENTRY_DSN") and not sentry_sdk.is_initialized():
-    sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0)
-sentry_sdk.set_tag("fixture", "fullstack-vue-flask-mariadb")
-sentry_sdk.set_tag("layer", "server")
 
 app = Flask(__name__, static_folder=None)
 static_root = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+measurements = {"temperature": {"label": "온도"}}
 
 
 @app.post("/api/errors/<kind>")
 def trigger_error(kind: str):
-    if kind not in {"database", "server"}:
-        return jsonify(error="Unknown error case"), 404
-    if kind == "database" and not os.getenv("MARIADB_URL"):
-        return jsonify(kind=kind, error="DatabaseConfigurationError", message="Set MARIADB_URL before triggering the MariaDB error."), 503
-    try:
-        if kind == "server":
-            raise RuntimeError("fullstack-vue-flask-mariadb: server exception")
-        db = mariadb.connect(os.environ["MARIADB_URL"], connect_timeout=5)
-        try:
-            cursor = db.cursor()
-            try:
-                cursor.execute("SELECT id FROM gtip_missing_measurements")
-            finally:
-                cursor.close()
-        finally:
-            db.close()
-    except Exception as error:
-        with sentry_sdk.new_scope() as scope:
-            scope.set_tag("error_case", kind)
-            event_id = sentry_sdk.capture_exception(error) if sentry_sdk.is_initialized() else None
-        traceback.print_exception(type(error), error, error.__traceback__)
-        body = {"kind": kind, "error": type(error).__name__, "message": str(error), "eventId": event_id}
-        return jsonify(body), 500
-    return jsonify(kind=kind, message="Expected failure did not occur")
+    if kind == "server":
+        measurement = measurements[request.args.get("metric", "")]
+        return jsonify(label=measurement["label"])
+    if kind != "database":
+        return jsonify(error="Unknown action"), 404
+
+    url = os.getenv("DATABASE_URL") or os.getenv("MARIADB_URL")
+    if not url:
+        return jsonify(error="Database connection is not configured"), 503
+    if url.startswith("mysql://"):
+        url = "mariadb://" + url[len("mysql://"):]
+    with mariadb.connect(url, connect_timeout=5) as db:
+        with db.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) FROM measurments")
+            return jsonify(total=cursor.fetchone()[0])
 
 
 @app.get("/")
