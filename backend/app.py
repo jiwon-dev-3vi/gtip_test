@@ -1,9 +1,8 @@
 import os
 import traceback
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
-import pymysql
+import mariadb
 import sentry_sdk
 from flask import Flask, jsonify, send_from_directory
 
@@ -26,18 +25,13 @@ def trigger_error(kind: str):
     try:
         if kind == "server":
             raise RuntimeError("fullstack-vue-flask-mariadb: server exception")
-        database_url = urlsplit(os.environ["MARIADB_URL"])
-        db = pymysql.connect(
-            host=database_url.hostname,
-            port=database_url.port or 3306,
-            user=unquote(database_url.username or ""),
-            password=unquote(database_url.password or ""),
-            database=unquote(database_url.path.lstrip("/")),
-            connect_timeout=5,
-        )
+        db = mariadb.connect(os.environ["MARIADB_URL"], connect_timeout=5)
         try:
-            with db.cursor() as cursor:
+            cursor = db.cursor()
+            try:
                 cursor.execute("SELECT id FROM gtip_missing_measurements")
+            finally:
+                cursor.close()
         finally:
             db.close()
     except Exception as error:
