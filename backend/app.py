@@ -6,7 +6,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 
 app = Flask(__name__, static_folder=None)
-static_root = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+static_root = Path(__file__).resolve().parent / "dist"
 measurements = {"temperature": {"label": "온도"}}
 
 
