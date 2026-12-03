@@ -26,7 +26,7 @@ app.post('/api/errors/:kind', async (request, response) => {
   }
 });
 
-app.use(express.static(path.join(__dirname, '..', 'frontend', 'dist')));
+app.use(express.static(path.join(__dirname, 'dist')));
 app.get('/', (_request, response) => {
   response.status(503).type('text').send('Build the frontend with npm run build, or start its Vite dev server.');
 });
